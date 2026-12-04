@@ -1,0 +1,55 @@
+
+name: NEXUS Windows Build
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Locate project
+        shell: pwsh
+        run: |
+          $app = Get-ChildItem -Path . -Filter NEXUS.App.csproj -Recurse |
+            Select-Object -First 1
+
+          if (-not $app) {
+            throw "NEXUS.App.csproj not found. Check repository upload."
+          }
+
+          $env:APP_PROJECT = $app.FullName
+          "APP_PROJECT=$($app.FullName)" >> $env:GITHUB_ENV
+
+          Write-Host "Found project: $($app.FullName)"
+
+      - name: Install .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Restore
+        run: dotnet restore "$env:APP_PROJECT"
+
+      - name: Publish standalone EXE
+        run: |
+          dotnet publish "$env:APP_PROJECT" `
+            -c Release `
+            -r win-x64 `
+            --self-contained true `
+            -o publish `
+            -p:PublishSingleFile=true `
+            -p:IncludeNativeLibrariesForSelfExtract=true
+
+      - name: Upload NEXUS
+        uses: actions/upload-artifact@v4
+        with:
+          name: NEXUS-windows-x64
+          path: publish/
