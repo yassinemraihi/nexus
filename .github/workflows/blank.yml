@@ -1,0 +1,43 @@
+
+name: Build NEXUS for Windows
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, master]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Run tests
+        run: dotnet test tests/NEXUS.Tests/NEXUS.Tests.csproj -c Release
+
+      - name: Build NEXUS.exe
+        run: >
+          dotnet publish src/NEXUS.App/NEXUS.App.csproj
+          -c Release
+          -r win-x64
+          --self-contained true
+          -o publish
+          -p:PublishSingleFile=true
+          -p:IncludeNativeLibrariesForSelfExtract=true
+
+      - name: Upload EXE
+        uses: actions/upload-artifact@v4
+        with:
+          name: NEXUS-windows-x64
+          path: publish/
+
